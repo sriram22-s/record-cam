@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chrome Screen Recorder</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #22c55e;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 640px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.75rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+            font-size: 0.95rem;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background-color: #334155;
+            margin-bottom: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .status-badge.recording {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+
+        .status-badge.paused {
+            background-color: rgba(234, 179, 8, 0.2);
+            color: #eab308;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 500;
+            padding: 0.65rem 1.25rem;
+            border: none;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .btn-start { background-color: var(--primary); color: white; }
+        .btn-start:hover { background-color: var(--primary-hover); }
+
+        .btn-pause { background-color: #475569; color: white; }
+        .btn-pause:hover { background-color: #334155; }
+
+        .btn-stop { background-color: var(--danger); color: white; }
+        .btn-stop:hover { background-color: var(--danger-hover); }
+
+        .btn-download { background-color: var(--success); color: white; width: 100%; justify-content: center; margin-top: 1rem;}
+        .btn-download:hover { background-color: #16a34a; }
+
+        .preview-container {
+            background-color: #0f172a;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px dashed #334155;
+            position: relative;
+        }
+
+        .preview-container.has-video {
+            border-style: solid;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: containment;
+            display: none;
+        }
+
+        .placeholder-text {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Screen Recorder</h1>
+        <p class="subtitle">Capture your screen and voice locally with no limits</p>
+        
+        <div id="status" class="status-badge">Ready to Record</div>
+
+        <div class="controls">
+            <button id="startBtn" class="btn-start">
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8"/></svg>
+                Start Recording
+            </button>
+            <button id="pauseBtn" class="btn-pause" disabled>
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg>
+                Pause
+            </button>
+            <button id="stopBtn" class="btn-stop" disabled>
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5z"/></svg>
+                Stop
+            </button>
+        </div>
+
+        <div id="previewWrapper" class="preview-container">
+            <span id="placeholder" class="placeholder-text">Video preview will appear here</span>
+            <video id="preview" controls></video>
+        </div>
+
+        <button id="downloadBtn" class="btn-download" style="display: none;">
+            <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v2.5a.5.5 0 0 1 .5-.5z"/><path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/></svg>
+            Download WebM Video
+        </button>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const preview = document.getElementById('preview');
+        const placeholder = document.getElementById('placeholder');
+        const previewWrapper = document.getElementById('previewWrapper');
+        const statusBadge = document.getElementById('status');
+
+        let mediaRecorder;
+        let recordedChunks = [];
+        let screenStream;
+        let micStream;
+        let mixedStream;
+
+        startBtn.addEventListener('click', startRecording);
+        pauseBtn.addEventListener('click', togglePause);
+        stopBtn.addEventListener('click', stopRecording);
+        downloadBtn.addEventListener('click', downloadRecording);
+
+        async function startRecording() {
+            recordedChunks = [];
+            try {
+                // 1. Request Screen Capture
+                screenStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { displaySurface: "monitor" },
+                    audio: true // Captures system audio if chosen by user
+                });
+
+                // 2. Request Microphone Capture
+                try {
+                    micStream = await navigator.mediaDevices.getUserMedia({
+                        audio: { echoCancellation: true, noiseSuppression: true }
+                    });
+                } catch (err) {
+                    console.warn("Microphone access denied or unavailable. Recording screen only.");
+                }
+
+                // 3. Combine Tracks into a single stream
+                const tracks = [...screenStream.getVideoTracks()];
+                
+                if (micStream && micStream.getAudioTracks().length > 0) {
+                    // If both system audio and mic exist, Chrome natively handles multiple tracks via MediaRecorder, 
+                    // but mixing manually or pushing all tracks ensures maximum compatibility.
+                    tracks.push(...micStream.getAudioTracks());
+                } else if (screenStream.getAudioTracks().length > 0) {
+                    tracks.push(...screenStream.getAudioTracks());
+                }
+
+                mixedStream = new MediaStream(tracks);
+
+                // 4. Setup MediaRecorder
+                // VP9/VP8 container is native standard for WebM in Chrome
+                const options = { mimeType: 'video/webm;codecs=vp9,opus' };
+                if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                    options.mimeType = 'video/webm;codecs=vp8,opus';
+                }
+
+                mediaRecorder = new MediaRecorder(mixedStream, options);
+
+                // Handle data availability
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) {
+                        recordedChunks.push(e.data);
+                    }
+                };
+
+                // Handle stop event (both manual or clicking "Stop sharing" Chrome banner)
+                mediaRecorder.onstop = handleStop;
+
+                // Watch if user clicks Chrome's built-in "Stop sharing" button
+                screenStream.getVideoTracks()[0].onended = () => {
+                    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                        mediaRecorder.stop();
+                    }
+                };
+
+                // Start recording in 1-second chunks
+                mediaRecorder.start(1000);
+                
+                updateUI('recording');
+
+            } catch (error) {
+                console.error("Error starting capture: ", error);
+                alert("Could not start recording. Ensure you granted permissions.");
+            }
+        }
+
+        function togglePause() {
+            if (mediaRecorder.state === 'recording') {
+                mediaRecorder.pause();
+                updateUI('paused');
+            } else if (mediaRecorder.state === 'paused') {
+                mediaRecorder.resume();
+                updateUI('recording');
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+        }
+
+        function handleStop() {
+            // Stop all tracks to turn off camera/mic/screen share indicators
+            if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+            if (micStream) micStream.getTracks().forEach(track => track.stop());
+            
+            updateUI('stopped');
+
+            // Generate Preview
+            const blob = new Blob(recordedChunks, { type: 'video/webm' });
+            const videoURL = URL.createObjectURL(blob);
+            
+            preview.src = videoURL;
+            placeholder.style.display = 'none';
+            preview.style.display = 'block';
+            previewWrapper.classList.add('has-video');
+            
+            // Show Download Button
+            downloadBtn.style.display = 'flex';
+            downloadBtn.dataset.url = videoURL;
+        }
+
+        function downloadRecording() {
+            const url = downloadBtn.dataset.url;
+            if (!url) return;
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `screencast-${Date.now()}.webm`;
+            document.body.appendChild(a);
+            a.click();
+            
+            // Cleanup layout loop
+            setTimeout(() => {
+                document.body.removeChild(a);
+            }, 100);
+        }
+
+        function updateUI(state) {
+            switch (state) {
+                case 'recording':
+                    startBtn.disabled = true;
+                    pauseBtn.disabled = false;
+                    stopBtn.disabled = false;
+                    pauseBtn.innerHTML = `<svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg> Pause`;
+                    statusBadge.textContent = '• RECORDING';
+                    statusBadge.className = 'status-badge recording';
+                    downloadBtn.style.display = 'none';
+                    break;
+                case 'paused':
+                    pauseBtn.innerHTML = `<svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M11.596 8.697l-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z"/></svg> Resume`;
+                    statusBadge.textContent = 'PAUSED';
+                    statusBadge.className = 'status-badge paused';
+                    break;
+                case 'stopped':
+                    startBtn.disabled = false;
+                    pauseBtn.disabled = true;
+                    stopBtn.disabled = true;
+                    statusBadge.textContent = 'Recording Saved';
+                    statusBadge.className = 'status-badge';
+                    break;
+            }
+        }
+    </script>
+</body>
+</html>
